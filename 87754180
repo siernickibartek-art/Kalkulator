@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kalkulator wypłaty – przeglądarkowy (Chrome)</title>
+  <style>
+    :root{
+      --bg:#f8fafc;--card:#fff;--muted:#64748b;--border:#e2e8f0;--text:#0f172a;--accent:#2563eb
+    }
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial}
+    h1{font-size:24px;margin:0 0 8px}
+    h2{font-size:18px;margin:16px 0 8px}
+    .container{max-width:1100px;margin:24px auto;padding:0 16px}
+    .grid{display:grid;gap:12px}
+    @media (min-width:900px){.grid-3{grid-template-columns:2fr 1fr}}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+    .card .content{padding:16px}
+    .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .field{display:flex;flex-direction:column;gap:6px}
+    label{font-weight:600}
+    input[type=number]{appearance:textfield}
+    input{padding:10px;border:1px solid var(--border);border-radius:10px;background:#fff}
+    input:focus{outline:2px solid rgba(37,99,235,.15);border-color:var(--accent)}
+    .muted{color:var(--muted)}
+    .btn{cursor:pointer;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);background:#f1f5f9;padding:10px 14px;border-radius:10px}
+    .btn.secondary{background:#fff}
+    .stack{display:flex;flex-direction:column;gap:12px}
+    .summary-row{display:flex;justify-content:space-between;gap:8px}
+    .hr{height:1px;background:var(--border);margin:8px 0}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-top:1px solid var(--border);text-align:left}
+    thead th{background:#f8fafc;border-top:none}
+    .right{text-align:right}
+    footer{margin:18px 0;color:var(--muted)}
+    details summary{cursor:pointer}
+    .tag{display:inline-block;background:#e2e8f0;border-radius:999px;padding:2px 8px;font-size:12px}
+    .switch{display:flex;align-items:center;gap:8px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="grid grid-3">
+      <div class="stack">
+        <div class="card">
+          <div class="content stack">
+            <h1>Kalkulator wypłaty (przeglądarkowy)</h1>
+            <p class="muted">Wartości podatkowo-składkowe są orientacyjne i edytowalne. Sprawdź ze swoim działem kadr/księgowości.</p>
+
+            <h2>Podstawa i normy</h2>
+            <div class="row">
+              <div class="field">
+                <label>Podstawa brutto (mies.)</label>
+                <input id="baseGross" type="number" value="8000" />
+              </div>
+              <div class="field">
+                <label>Nominalne godziny w miesiącu</label>
+                <input id="nominalHours" type="number" value="168" />
+              </div>
+              <div class="field">
+                <label>Liczba dni w miesiącu</label>
+                <input id="daysInMonth" type="number" value="30" />
+              </div>
+            </div>
+
+            <h2>Nadgodziny</h2>
+            <div class="row">
+              <div class="field">
+                <label>Nadgodziny 50% (h)</label>
+                <input id="ot50" type="number" value="0" />
+              </div>
+              <div class="field">
+                <label>Nadgodziny 100% (h)</label>
+                <input id="ot100" type="number" value="0" />
+              </div>
+              <div class="field">
+                <label>Nadgodziny 120% (sobota) (h)</label>
+                <input id="ot120Sat" type="number" value="0" />
+              </div>
+            </div>
+
+            <h2>L4 i urlop</h2>
+            <div class="row">
+              <div class="field">
+                <label>Dni L4</label>
+                <input id="l4Days" type="number" value="0" />
+              </div>
+              <div class="field">
+                <label>Stawka L4 (%)</label>
+                <input id="sickRate" type="number" value="80" />
+              </div>
+              <div class="field">
+                <label>Dni urlopu</label>
+                <input id="vacationDays" type="number" value="0" />
+              </div>
+            </div>
+
+            <div class="card" style="border:none; box-shadow:none;">
+              <div class="content" style="padding:0">
+                <h2>Średnia zmiennych (3 mies.)</h2>
+                <p class="muted">Wliczamy premie i nadgodziny z ostatnich 3 miesięcy. Jeśli puste – można użyć bieżących danych (przycisk poniżej).</p>
+                <div class="row">
+                  <div class="field">
+                    <label>M-1: zmienne (PLN)</label>
+                    <input id="varM1" type="number" value="0" />
+                  </div>
+                  <div class="field">
+                    <label>M-2: zmienne (PLN)</label>
+                    <input id="varM2" type="number" value="0" />
+                  </div>
+                  <div class="field">
+                    <label>M-3: zmienne (PLN)</label>
+                    <input id="varM3" type="number" value="0" />
+                  </div>
+                </div>
+                <div class="switch">
+                  <input id="useCurrentAsHistory" type="checkbox" />
+                  <label for="useCurrentAsHistory">Użyj bieżących nadgodzin + 1/3 premii jako danych historycznych</label>
+                </div>
+              </div>
+            </div>
+
+            <h2>Premia i potrącenia</h2>
+            <div class="row">
+              <div class="field">
+                <label>Premia kwartalna (brutto)</label>
+                <input id="quarterlyBonus" type="number" value="0" />
+              </div>
+              <div class="field">
+                <label>Multisport (po podatku)</label>
+                <input id="multisport" type="number" value="0" />
+              </div>
+              <div class="field" style="align-self:end">
+                <button class="btn" id="resetBtn">Reset</button>
+              </div>
+            </div>
+
+            <h2>Parametry podatkowo–składkowe</h2>
+            <div class="row">
+              <div class="field">
+                <label>Emerytalna (%)</label>
+                <input id="emplPension" type="number" value="9.76" />
+              </div>
+              <div class="field">
+                <label>Rentowa (%)</label>
+                <input id="emplDisability" type="number" value="1.5" />
+              </div>
+              <div class="field">
+                <label>Chorobowa (%)</label>
+                <input id="emplSickness" type="number" value="2.45" />
+              </div>
+            </div>
+            <div class="row">
+              <div class="field">
+                <label>Zdrowotna (%)</label>
+                <input id="healthRate" type="number" value="9" />
+              </div>
+              <div class="field">
+                <label>PIT (%)</label>
+                <input id="taxRate" type="number" value="12" />
+              </div>
+              <div class="field">
+                <label>KUP (zł)</label>
+                <input id="kup" type="number" value="250" />
+              </div>
+            </div>
+            <div class="row">
+              <div class="field">
+                <label>Kwota zmniejszająca (mies.)</label>
+                <input id="kwotaZmniejszajaca" type="number" value="300" />
+              </div>
+              <div class="field switch" style="align-items:center">
+                <input id="pit2" type="checkbox" checked />
+                <label for="pit2">PIT‑2</label>
+              </div>
+              <div></div>
+            </div>
+
+            <div>
+              <button class="btn" id="calcBtn">Przelicz</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="content">
+          <h2>Podsumowanie</h2>
+          <div id="summary" class="stack"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div class="content">
+          <details>
+            <summary><strong>Testy (scenariusze przykładowe)</strong></summary>
+            <table>
+              <thead>
+                <tr>
+                  <th>Nazwa</th>
+                  <th class="right">Netto</th>
+                  <th>Szczegóły</th>
+                </tr>
+              </thead>
+              <tbody id="testsBody"></tbody>
+            </table>
+          </details>
+        </div>
+      </div>
+
+      <footer>
+        Uwaga: Kalkulator ma charakter poglądowy. Rzeczywiste rozliczenia mogą się różnić (np. progi podatkowe, ulgi, PPK,
+        zasiłki ZUS, koszty autorskie, ZFŚS, itp.). W razie wątpliwości skonsultuj się z działem kadr/księgowości.
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const PLN = (n)=> (isFinite(n)?n:0).toLocaleString('pl-PL',{style:'currency',currency:'PLN',maximumFractionDigits:2});
+
+    function compute(params){
+      const p = { // defaults
+        baseGross:8000, nominalHours:168, daysInMonth:30,
+        ot50:0, ot100:0, ot120Sat:0,
+        l4Days:0, sickRate:80,
+        vacationDays:0,
+        quarterlyBonus:0, multisport:0,
+        emplPension:9.76, emplDisability:1.5, emplSickness:2.45,
+        healthRate:9, taxRate:12, kup:250, pit2:true, kwotaZmniejszajaca:300,
+        // history vars (3 months) – total PLN/month of variables (OT + bonuses)
+        var3m:[0,0,0]
+      };
+      Object.assign(p, params||{});
+
+      const hourly = p.nominalHours>0 ? p.baseGross/p.nominalHours : 0;
+      const daily = p.daysInMonth>0 ? p.baseGross/p.daysInMonth : 0;
+
+      // overtime
+      const p50 = p.ot50*hourly*1.5;
+      const p100 = p.ot100*hourly*2.0;
+      const p120 = p.ot120Sat*hourly*2.2;
+      const otTotal = p50+p100+p120;
+
+      // L4: reduce base for absence portion
+      const absentRatio = Math.min(Math.max(p.l4Days/Math.max(p.daysInMonth,1),0),1);
+      const adjustedBase = p.baseGross * (1 - absentRatio * (1 - p.sickRate/100));
+
+      // monthly bonus
+      const monthlyBonus = p.quarterlyBonus/3;
+
+      // --- Vacation pay with 3-month average of variables ---
+      // Vars history is totals per month (bonuses + OT). Average variable per day = (avg(last3months)/30).
+      let history = p.var3m;
+      if(Array.isArray(history) && history.length===3){
+        // ok
+      } else { history=[0,0,0]; }
+
+      const avgVarMonthly = (history[0]+history[1]+history[2]) / 3;
+      const varPerDay = avgVarMonthly / 30; // uproszczona norma 30 dni
+      const vacationPay = p.vacationDays * (daily + varPerDay);
+
+      const grossTotal = adjustedBase + otTotal + monthlyBonus + vacationPay;
+
+      const socialRate = (p.emplPension + p.emplDisability + p.emplSickness)/100;
+      const social = grossTotal * socialRate;
+      const healthBase = Math.max(grossTotal - social, 0);
+      const health = healthBase * (p.healthRate/100);
+      const taxableBase = Math.max(grossTotal - social - p.kup, 0);
+      const pitBefore = taxableBase * (p.taxRate/100);
+      const pitReduction = p.pit2 ? p.kwotaZmniejszajaca : 0;
+      const pit = Math.max(pitBefore - pitReduction, 0);
+      const net = Math.max(grossTotal - social - health - pit - p.multisport, 0);
+
+      return {hourly,daily,p50,p100,p120,otTotal,adjustedBase,monthlyBonus,vacationPay,
+        avgVarMonthly,varPerDay,grossTotal,social,health,taxableBase,pitBefore,pitReduction,pit,net};
+    }
+
+    function readParams(){
+      const q = (id)=> Number(el(id).value||0);
+      const bool = (id)=> !!el(id).checked;
+      let vars = [q('varM1'),q('varM2'),q('varM3')];
+      if(bool('useCurrentAsHistory')){
+        const hourly = q('nominalHours')>0 ? q('baseGross')/q('nominalHours'):0;
+        const otTotal = q('ot50')*hourly*1.5 + q('ot100')*hourly*2.0 + q('ot120Sat')*hourly*2.2;
+        const monthlyBonus = q('quarterlyBonus')/3;
+        const cur = otTotal + monthlyBonus;
+        vars = [cur,cur,cur];
+      }
+      return {
+        baseGross:q('baseGross'), nominalHours:q('nominalHours'), daysInMonth:q('daysInMonth'),
+        ot50:q('ot50'), ot100:q('ot100'), ot120Sat:q('ot120Sat'),
+        l4Days:q('l4Days'), sickRate:q('sickRate'), vacationDays:q('vacationDays'),
+        quarterlyBonus:q('quarterlyBonus'), multisport:q('multisport'),
+        emplPension:q('emplPension'), emplDisability:q('emplDisability'), emplSickness:q('emplSickness'),
+        healthRate:q('healthRate'), taxRate:q('taxRate'), kup:q('kup'), pit2:el('pit2').checked, kwotaZmniejszajaca:q('kwotaZmniejszajaca'),
+        var3m: vars
+      };
+    }
+
+    function renderSummary(r){
+      const S = el('summary');
+      S.innerHTML = '';
+      const rows = [
+        ['Stawka godzinowa (z podstawy)', PLN(r.hourly)],
+        ['Stawka dzienna', PLN(r.daily)],
+        ['—','—'],
+        ['Brutto po L4', PLN(r.adjustedBase)],
+        ['Śr. zmiennych (mies./3m)', PLN(r.avgVarMonthly)],
+        ['Składnik zmienny/dzień (3m)', PLN(r.varPerDay)],
+        ['Wynagrodzenie urlopowe', PLN(r.vacationPay)],
+        ['Nadgodziny 50%', PLN(r.p50)],
+        ['Nadgodziny 100%', PLN(r.p100)],
+        ['Nadgodziny 120% (sobota)', PLN(r.p120)],
+        ['Premia miesięczna z kwartalnej', PLN(r.monthlyBonus)],
+        ['—','—'],
+        ['Brutto łącznie', PLN(r.grossTotal)],
+        ['Składki społeczne (prac.)', PLN(r.social)],
+        ['Zdrowotna', PLN(r.health)],
+        ['Podstawa opodatkowania', PLN(r.taxableBase)],
+        ['PIT przed kwotą zmniejszającą', PLN(r.pitBefore)],
+        ['Kwota zmniejszająca', '-' + PLN(r.pitReduction)],
+        ['PIT do zapłaty', PLN(r.pit)],
+        ['Multisport (po podatku)', '-' + PLN(Number(el('multisport').value||0))],
+        ['—','—'],
+        ['Wypłata netto', PLN(r.net)]
+      ];
+      for(const [k,v] of rows){
+        if(k==='—'){ S.appendChild(Object.assign(document.createElement('div'),{className:'hr'})); continue; }
+        const line = document.createElement('div'); line.className='summary-row';
+        const l = document.createElement('span'); l.textContent = k;
+        const rgt = document.createElement('b'); rgt.textContent = v;
+        line.append(l,rgt); S.appendChild(line);
+      }
+    }
+
+    function recalc(){
+      const p = readParams();
+      const r = compute(p);
+      renderSummary(r);
+    }
+
+    // test scenarios
+    const tests = [
+      {name:'TC1: Brak dodatków', p:{baseGross:8000,nominalHours:168,daysInMonth:30}},
+      {name:'TC2: Nadgodziny 50%/100%', p:{baseGross:8000,nominalHours:168,daysInMonth:30,ot50:10,ot100:5}},
+      {name:'TC3: L4 2 dni (80%)', p:{baseGross:8000,nominalHours:168,daysInMonth:30,l4Days:2,sickRate:80}},
+      {name:'TC4: Urlop 3 dni + premia kwartalna 1200 + Multisport 150', p:{baseGross:8000,nominalHours:168,daysInMonth:30,vacationDays:3,quarterlyBonus:1200,multisport:150}},
+      {name:'TC5: Urlop (3m zmienne: 1000/1200/800)', p:{baseGross:8000,nominalHours:168,daysInMonth:30,vacationDays:2,var3m:[1000,1200,800]}},
+    ];
+
+    function renderTests(){
+      const tb = el('testsBody');
+      tb.innerHTML = '';
+      for(const t of tests){
+        const r = compute(t.p);
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td'); td1.textContent = t.name;
+        const td2 = document.createElement('td'); td2.className='right'; td2.textContent = PLN(r.net);
+        const td3 = document.createElement('td'); td3.textContent = `Brutto:${PLN(r.grossTotal)} | Urlop:${PLN(r.vacationPay)}`;
+        tr.append(td1,td2,td3); tb.appendChild(tr);
+      }
+    }
+
+    // wiring
+    document.getElementById('calcBtn').addEventListener('click', recalc);
+    document.getElementById('resetBtn').addEventListener('click', ()=>{
+      const set = (id,val)=> el(id).value = val;
+      set('baseGross',8000); set('nominalHours',168); set('daysInMonth',30);
+      set('ot50',0); set('ot100',0); set('ot120Sat',0);
+      set('l4Days',0); set('sickRate',80); set('vacationDays',0);
+      set('quarterlyBonus',0); set('multisport',0);
+      set('emplPension',9.76); set('emplDisability',1.5); set('emplSickness',2.45);
+      set('healthRate',9); set('taxRate',12); set('kup',250);
+      set('kwotaZmniejszajaca',300); el('pit2').checked = true;
+      set('varM1',0); set('varM2',0); set('varM3',0); el('useCurrentAsHistory').checked=false;
+      recalc();
+    });
+
+    // auto-recalc on input change for convenience
+    document.addEventListener('input', (e)=>{
+      const ids = ['baseGross','nominalHours','daysInMonth','ot50','ot100','ot120Sat','l4Days','sickRate','vacationDays','quarterlyBonus','multisport','emplPension','emplDisability','emplSickness','healthRate','taxRate','kup','kwotaZmniejszajaca','varM1','varM2','varM3'];
+      if(ids.includes(e.target.id)) recalc();
+    });
+    document.addEventListener('change', (e)=>{
+      if(e.target.id==='pit2' || e.target.id==='useCurrentAsHistory') recalc();
+    });
+
+    // initial render
+    renderTests();
+    recalc();
+  </script>
+</body>
+</html>
